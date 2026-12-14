@@ -9,16 +9,18 @@ fi
 
 PKG_DIR="${1:-$(cd "$(dirname "$0")" && pwd)}"
 
-echo "==> 1. Installing patched XeGfx.kext to /Library/Extensions/"
-if [[ -d "$PKG_DIR/XeGfx.kext" ]]; then
-  rm -rf /Library/Extensions/XeGfx.kext
-  cp -R "$PKG_DIR/XeGfx.kext" /Library/Extensions/XeGfx.kext
-  chown -R root:wheel /Library/Extensions/XeGfx.kext
-  chmod -R 755 /Library/Extensions/XeGfx.kext
-  codesign --force --deep --sign - /Library/Extensions/XeGfx.kext
-else
-  echo "WARNING: $PKG_DIR/XeGfx.kext not found, skipping kext copy."
-fi
+echo "==> 1. Installing patched XeGfx.kext & XeGfxAccel.kext to /Library/Extensions/"
+for kext in XeGfx.kext XeGfxAccel.kext; do
+  if [[ -d "$PKG_DIR/$kext" ]]; then
+    rm -rf "/Library/Extensions/$kext"
+    cp -R "$PKG_DIR/$kext" "/Library/Extensions/$kext"
+    chown -R root:wheel "/Library/Extensions/$kext"
+    chmod -R 755 "/Library/Extensions/$kext"
+    codesign --force --deep --sign - "/Library/Extensions/$kext"
+  else
+    echo "WARNING: $PKG_DIR/$kext not found, skipping kext copy."
+  fi
+done
 
 echo "==> 2. Installing patched XeMTLDriver binary"
 if [[ -f "$PKG_DIR/XeMTLDriver" && -d /Library/GPUBundles/XeMTLDriver.bundle ]]; then

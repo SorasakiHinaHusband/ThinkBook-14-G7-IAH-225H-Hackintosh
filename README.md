@@ -32,13 +32,15 @@
 - **核显硬件加速与流畅度优化**：
   - `OpenCore` 设置 `ResizeAppleGpuBars = -1` 并清理冲突的 `amfi=0x80`。
   - `XeGfx.kext` 接入 `xegfx.irqoff_check=0` / `xegfx.spin_panic` 启动参数，消除 20 ms 调试定时唤醒。
-  - `XeMTLDriver` 移植补丁 `0017`（沙盒着色器磁盘缓存 + 原子 `.tmp + rename` 落盘）、`0023`（`NVMTL_HC_SLOTS` 扩容 `96 -> 512` + 满表 LRU 立即驱逐）、`0036`（`nvmtl_cmd_retire` 提前 `nvmtl_keep_verdict`）。
+  - `XeMTLDriver` 移植补丁 `0017`（沙盒着色器磁盘缓存 + 原子 `.tmp + rename` 落盘）、`0023`（`NVMTL_HC_SLOTS` 扩容 `96 -> 512` + LRU 驱逐 + 客户端 `IOSurface` 提交即时刷入内核 `XEMTL_FLUSH_APP_SURFACE`）、`0024`（描述符集哈希缓存 + 动态 SSBO，描述符集复用率从 ~36% 提升至 ~92%，描述符写入减少 ~94%）、`0036`（`nvmtl_cmd_retire` 提前 `nvmtl_keep_verdict`）。
+- **QQ（Electron/Chromium）与视频控件闪烁**：配套合入 `0022`（`XeGfxAccel.kext` 允许非 WindowServer 客户端使用零拷贝 `IOSurface` GEM Ticket）+ `0021`（`XeGfx.kext` 内核级跨进程 `IOSurface` 隐式 GPU 围栏 `xg_surf_sync_exec_eb`）+ `0023`（`XEMTL_FLUSH_APP_SURFACE`），彻底消除跨进程竞态导致的画面疯狂闪烁。
 - **第三方应用图标纯黄色异常**：在 `/Library/GPUBundles/xemtl-allow.txt` 中排除 `-iconservicesagent`，恢复 Tahoe Liquid Glass 图标正常渲染。
-- **系统原生截屏 (`Cmd+Shift+4`)**：启用 `/Library/GPUBundles/.xemtl-no-pageoff`（并保留 `replayd` 在 `xemtl-allow.txt` 中正常使用 GPU），解决系统截图全黑问题。
+- **全场景截屏正常（系统原生 `Cmd+Shift+4`、纯桌面、微信、QQ 等第三方截屏）**：
+  - 启用 `/Library/GPUBundles/.xemtl-no-pageoff` 并保留 `replayd` 在 `xemtl-allow.txt` 中正常使用 GPU。
+  - 修复 `XeMTLDriver`（`NVMTLObjects.m` `commitAndWaitUntilSubmitted`）：当 `WindowServer` 命令缓冲区**仅写入非 scanout `IOSurface`**（截屏/离屏捕获）时等待 GPU 完成，而正常显示合成帧继续保持 `nvmtl_ws_kernel_waits()` 异步路径，彻底解决纯桌面/微信/QQ 截屏白屏与半截画面问题。
 - **基础硬件**：BE200 Wi-Fi 7 (`25A354` 专版 `AirportItlwm.kext`)、蓝牙、ALC257 扬声器、ELAN 触控板、键盘、电池电量、USB 定制映射均正常。
 
 ### 未修复 / 硬件限制
-- **第三方应用（微信、QQ 等）内置截屏**：当前仍存在白屏/异常问题（已确认 TCC 录屏权限正常，疑似旧 Surface / 第三方 Metal 浮层或 Tile4 扫描面交互所致，仍在定位中）。
 - **机身内置麦克风与 “Hey Siri”**：
   - 机身内置双麦为 Intel Arrow Lake-H ACE 1.5 (`8086:7728`) 数字 PDM 阵列麦（DMIC0），不经过 ALC257 模拟声卡；当前尚未集成 `ArlDmic` 驱动栈（外接 USB / 蓝牙 / 3.5mm 耳机麦可正常使用）。
   - 黑苹果无真 Mac 的 T2 芯片，免提语音唤醒 “Hey Siri” 受限于硬件机制不可用（接入外置麦后可手动点击/快捷键触发 Siri）。
@@ -46,7 +48,8 @@
 - **机身扬声器数量说明**：本机物理上仅配备底部 2 个立体声扬声器（2W×2），键盘面开孔非独立发声单元，属正常硬件设计。
 
 ### 待修复 / 后续计划 (TODO)
-- [ ] 彻底定位并修复微信 / QQ 等第三方应用截屏白屏问题（验证注销重建 `WindowServer` Surface、持久化 `no-tile4` 或排查应用侧 Metal 浮层）。
+- [x] 彻底定位并修复纯桌面 / 微信 / QQ 截屏白屏与半截渲染问题（`v2026.12.14.2` 已修复）。
+- [x] 修复 QQ（Electron/Chromium）与视频控件闪烁（`v2026.12.14.2` 合入 `0021` + `0022` + `0023` 已修复）。
 - [ ] 升级 `XeGfx` / `XeMTLDriver` 至更新的上游 `WTLIntelGfx` 基线，以完整合入 `fromnowon` 的 S0ix 睡眠唤醒、动态 PSR1 + DMC DC5 省电、Media GT1 视频硬解（H.264 / HEVC / AV1 / VP9）与 `0035`/`0037` 显存优化补丁。
 - [ ] 移植并验证 `ArlDmic` 三层全双工驱动栈（`ArlDmic.kext` + `arldmicd` + `ArlDmic.driver`），打通机身内建 PDM 阵列麦克风。
 - [ ] 跟踪上游 `WTLIntelGfx` 与 `AirportItlwm` 对 macOS Tahoe 26.1+ / 26.7.x 的兼容进展。
@@ -77,14 +80,14 @@
 在 [Releases](../../releases) 页面下载本次成品：
 1. **`ThinkBook-14-G7-IAH-225H-EFI-v2026.12.14.zip`**：
    - 解压后修改 `EFI/OC/config.plist` 中的 SMBIOS 三码，放入独立 macOS EFI 分区（**切勿覆盖 Windows 原厂 ESP**）。
-2. **`ThinkBook-14-G7-IAH-225H-XeGfx-XeMTL-Tahoe26.0-v2026.12.14.zip`**：
+2. **`ThinkBook-14-G7-IAH-225H-XeGfx-XeMTL-Tahoe26.0-v2026.12.14.2.zip`**：
    - 适用于已安装基础 ArrowWhatever / `XeGfx` + `XeMTLDriver.bundle` 环境的 Tahoe 26.0 (`25A354`) 系统。
    - 解压后执行：
      ```bash
      chmod +x install_gfx.sh
      sudo ./install_gfx.sh
      ```
-   - 脚本会自动替换 `XeGfx.kext` 与 `XeMTLDriver`、重签名、写入 `xemtl-allow.txt` / `.xemtl-no-pageoff`、配置 `pmset` 并调用 `kmutil create -n aux --allow-missing-kdk` 重建 `AuxiliaryKernelExtensions.kc`，完成后重启即可。
+   - 脚本会自动替换 `XeGfx.kext`、`XeGfxAccel.kext` 与 `XeMTLDriver`、重签名、写入 `xemtl-allow.txt` / `.xemtl-no-pageoff`、配置 `pmset` 并调用 `kmutil create -n aux --allow-missing-kdk` 重建 `AuxiliaryKernelExtensions.kc`，完成后重启即可。
 
 ---
 

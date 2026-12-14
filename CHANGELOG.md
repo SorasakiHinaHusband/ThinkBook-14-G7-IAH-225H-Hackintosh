@@ -1,5 +1,19 @@
 # Changelog
 
+## v2026.12.14.2 (macOS Tahoe 26.0 / 25A354)
+
+### Fixed
+- **Pure-desktop & third-party app screenshots (WeChat, QQ, ScreenCaptureKit, `CGWindowListCreateImage`)**: Fixed `XeMTLDriver` (`NVMTLObjects.m` `commitAndWaitUntilSubmitted`) skipping `[self waitUntilCompleted]` when `nvmtl_ws_kernel_waits()` is enabled for WindowServer command buffers writing exclusively to non-scanout `IOSurface`s (`has_non_scanout_surf && !has_scanout_surf`), eliminating blank/transparent/half-rendered screenshots while keeping normal display composites 100% asynchronous.
+- **QQ (Electron/Chromium) & video player control flickering**:
+  - `0022` (`XeGfxAccel.kext` `nvrm-accel.cpp`): Enabled `sel=11` zero-copy `IOSurface` GEM tickets for non-WindowServer client apps.
+  - `0021` (`XeGfx.kext` `xg_i915_map.c` & `i915_gem_execbuffer.c`): Added kernel-level cross-process `IOSurface` implicit GPU fencing (`xg_surf_sync_exec_eb`) via `i915_sw_fence_await_dma_fence` (zero HW semaphores, cycle-free).
+  - `0023` (`XeMTLDriver` `NVMTLEventSync.m` & `NVMTLObjects.h`): Added `XEMTL_FLUSH_APP_SURFACE` to enqueue `EXECBUFFER2` synchronously on client `IOSurface` commits before returning to CoreAnimation.
+- **UI scrolling & list smoothness**: Ported `0024` (`XeMTLDriver` `nvmtl_vk.c` descriptor set hash cache + dynamic SSBO), increasing descriptor set reuse from ~36% to ~92% and cutting descriptor writes by ~94%.
+
+### Known Issues
+- Built-in PDM digital microphone array (`ArlDmic`) not yet integrated; "Hey Siri" hands-free trigger unsupported without Apple T2.
+- S0ix sleep/wake not yet supported on `XeGfx 5a19a73` baseline.
+
 ## v2026.12.14 (macOS Tahoe 26.0 / 25A354)
 
 ### Fixed
