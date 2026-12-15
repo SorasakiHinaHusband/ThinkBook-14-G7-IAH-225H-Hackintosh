@@ -1,3 +1,4 @@
 # ArrowWhatever XeMTL allow-list
 -iconservicesagent
+-iconservicesd
 *

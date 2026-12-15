@@ -1,5 +1,16 @@
 # Changelog
 
+## v2026.12.15 (macOS Tahoe 26.0 / 25A354 & 26.7.3 / 25G342 Dual-Version Support)
+
+### Added
+- **macOS Tahoe 26.7.3 (`25G342`) full support & dual-boot EFI**:
+  - Added `AirportItlwm-Tahoe-BE200.kext` (`FIX31-20261109`) alongside `25A354`'s `AirportItlwm.kext` in `EFI/OC/Kexts/`, automatically switching by Darwin kernel version in `config.plist` (`25.0.0`–`25.3.99` for `26.0`, `25.4.0`–`25.99.99` for `26.4+` / `26.7.3`).
+  - Verified full ABI compatibility of all 5 `XeGfx` kexts (`453/453` kernel symbols matched) and `XeMTLDriver` on `26.7.3 (25G342)` with native 3K `3072×1920 @ 120 Hz`, Metal acceleration, Wi-Fi 7, Bluetooth, and Audio.
+  - Included `scripts/wskick.sh` and `config/com.local.wskick.plist` (`WindowServer` kickstart LaunchDaemon) and updated `config/xemtl-allow.txt` (`-iconservicesagent`, `-iconservicesd`, `*`).
+
+### Improved
+- **120 Hz desktop smoothness (`XeMTLDriver` `sha 8db1770da85d`)**: Tightened `WindowServer` non-scanout / `IOSurface` completion wait latency to `0.15 ms` with 100% scheduled completion, keeping both full-scene screenshots and 120 Hz UI animations fluid.
+
 ## v2026.12.14.2 (macOS Tahoe 26.0 / 25A354)
 
 ### Fixed

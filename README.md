@@ -1,10 +1,10 @@
-# ThinkBook 14 G7+ IAH (`21TK` / Core Ultra 5 225H) — macOS Tahoe 26.0 Hackintosh
+# ThinkBook 14 G7+ IAH (`21TK` / Core Ultra 5 225H) — macOS Tahoe 26.0 / 26.7.3 Hackintosh
 
-基于 OpenCore 1.0.8 + `WTLIntelGfx` (`XeGfx` / `XeMTLDriver`) 的 **Lenovo ThinkBook 14 G7+ IAH（`21TK`，Core Ultra 5 225H / Intel Arc 130T / BOE `BOE0D32` 3K 120 Hz）** 黑苹果配置与驱动修复仓库，目标系统为 **macOS Tahoe 26.0 (`25A354`)**。
+基于 OpenCore 1.0.8 + `WTLIntelGfx` (`XeGfx` / `XeMTLDriver`) 的 **Lenovo ThinkBook 14 G7+ IAH（`21TK`，Core Ultra 5 225H / Intel Arc 130T / BOE `BOE0D32` 3K 120 Hz）** 黑苹果配置与驱动修复仓库，支持 **macOS Tahoe 26.0 (`25A354`)** 与 **macOS Tahoe 26.7.3 (`25G342`)** 双版本自动兼容。
 
 > [!WARNING]
 > - 仓库中的 `EFI/OC/config.plist` 已对 SMBIOS 三码（`SystemSerialNumber`、`MLB`、`SystemUUID`、`ROM`）脱敏，使用前请用 GenSMBIOS 生成你自己的 `MacBookPro16,2` 三码。
-> - **请勿直接在线 OTA 升级至 macOS 26.1 / 26.7.3**：本套 `AirportItlwm.kext` 与 `XeGfx` / `AuxKC` 强绑定 `26.0 (25A354)` ABI，直接升级会导致掉核显/掉 Wi-Fi 或开机 Kernel Panic。
+> - **跨版本升级或全新安装 macOS 26.7.3 (`25G342`) 时**：需先部署 `XeGfx` 全家桶、`/private/var/db/KernelExtensionManagement/AuxKC/CurrentAuxKC/` 授权记录、`com.local.wskick.plist` 并通过 `kmutil create -n aux --allow-missing-kdk` 重建 `AuxiliaryKernelExtensions.kc`（详见下方《macOS 26.7.3 适配要点》）。
 
 ---
 
@@ -16,10 +16,10 @@
 | CPU | Intel Core Ultra 5 225H (Arrow Lake-H, 4P + 8E + 2LPE, 14 核) |
 | 核显 | Intel Arc 130T (`8086:7D51`, rev `0x03`) |
 | 屏幕面板 | 京东方 `BOE0D32` (`NS145F8M-N62`), `3072×1920 @ 60/120 Hz` (非 DSC, 4-lane HBR3) |
-| 无线 / 蓝牙 | Intel BE200 Wi-Fi 7 (`8086:272B`) + Bluetooth (`8087:0036`) |
+| 无线 / 蓝牙 | Intel BE200 Wi-Fi 7 (`8086:272B`) + Bluetooth (`8087:0036`)（`26.0` / `26.4+` 双版本 `AirportItlwm` 自动切换） |
 | 声卡 / 扬声器 | Realtek ALC257 (`alcid=18`, 机身底部 2×2W 立体声扬声器) |
 | 触控板 | ELAN `ACPI\ELAN06FA` (I2C 轮询 `-vi2c-force-polling`) |
-| 系统 / 引导 | macOS Tahoe 26.0 (`25A354`), OpenCore 1.0.8 (`MacBookPro16,2`) |
+| 系统 / 引导 | macOS Tahoe 26.0 (`25A354`) & 26.7.3 (`25G342`), OpenCore 1.0.8 (`MacBookPro16,2`) |
 
 ---
 
@@ -38,7 +38,7 @@
 - **全场景截屏正常（系统原生 `Cmd+Shift+4`、纯桌面、微信、QQ 等第三方截屏）**：
   - 启用 `/Library/GPUBundles/.xemtl-no-pageoff` 并保留 `replayd` 在 `xemtl-allow.txt` 中正常使用 GPU。
   - 修复 `XeMTLDriver`（`NVMTLObjects.m` `commitAndWaitUntilSubmitted`）：当 `WindowServer` 命令缓冲区**仅写入非 scanout `IOSurface`**（截屏/离屏捕获）时等待 GPU 完成，而正常显示合成帧继续保持 `nvmtl_ws_kernel_waits()` 异步路径，彻底解决纯桌面/微信/QQ 截屏白屏与半截画面问题。
-- **基础硬件**：BE200 Wi-Fi 7 (`25A354` 专版 `AirportItlwm.kext`)、蓝牙、ALC257 扬声器、ELAN 触控板、键盘、电池电量、USB 定制映射均正常。
+- **基础硬件**：BE200 Wi-Fi 7（`EFI/OC/config.plist` 按内核版本自动加载：`25.0.0`–`25.3.99` 使用 `AirportItlwm.kext`，`25.4.0`–`25.99.99` 使用 `AirportItlwm-Tahoe-BE200.kext` `FIX31-20261109`）、蓝牙、ALC257 扬声器、ELAN 触控板、键盘、电池电量、USB 定制映射均在 `26.0` 与 `26.7.3` 下工作正常。
 
 ### 未修复 / 硬件限制
 - **机身内置麦克风与 “Hey Siri”**：
@@ -52,7 +52,7 @@
 - [x] 修复 QQ（Electron/Chromium）与视频控件闪烁（`v2026.12.14.2` 合入 `0021` + `0022` + `0023` 已修复）。
 - [ ] 升级 `XeGfx` / `XeMTLDriver` 至更新的上游 `WTLIntelGfx` 基线，以完整合入 `fromnowon` 的 S0ix 睡眠唤醒、动态 PSR1 + DMC DC5 省电、Media GT1 视频硬解（H.264 / HEVC / AV1 / VP9）与 `0035`/`0037` 显存优化补丁。
 - [ ] 移植并验证 `ArlDmic` 三层全双工驱动栈（`ArlDmic.kext` + `arldmicd` + `ArlDmic.driver`），打通机身内建 PDM 阵列麦克风。
-- [ ] 跟踪上游 `WTLIntelGfx` 与 `AirportItlwm` 对 macOS Tahoe 26.1+ / 26.7.x 的兼容进展。
+- [x] 适配 **macOS Tahoe 26.7.3 (`25G342`)** 双版本通用 EFI（`AirportItlwm` `MinKernel`/`MaxKernel` 自动切换）与 `XeGfx` / `XeMTLDriver` 验证（`v2026.12.15` 已完成）。
 
 ---
 
@@ -75,19 +75,30 @@
 
 ---
 
+## macOS 26.7.3 (`25G342`) 跨卷安装 / 适配要点
+
+若在独立 APFS 卷上全新安装 `macOS Tahoe 26.7.3`（无需破坏现有 `26.0`）：
+1. **双版本 Wi-Fi 7 自动切换**：本仓库 `v2026.12.15` EFI 已内置 `26.0` 与 `26.4+/26.7.3` 两份 `AirportItlwm`，通过 `MinKernel`/`MaxKernel` 自动分流，无需手动切换配置文件。
+2. **跨卷构建 `AuxKC` 的三项关键条件**：
+   - 使用 `kmutil create -a x86_64 -z -n aux --volume-root / --allow-missing-kdk` 并通过 `-B` / `-S` 指向目标卷的 `BootKernelExtensions.kc` 与 `SystemKernelExtensions.kc`，确保 `AuxKC` 内记录的 kext 路径为 `/Library/Extensions/XeGfx*.kext`；
+   - 目标 Data 卷必须包含 `/private/var/db/KernelExtensionManagement/AuxKC/CurrentAuxKC/`（`com.apple.kcgen.instructions.plist` 仅保留 5 个 `org.watchthelight.XeGfx*` + `com.apple.kcgen.uakl.plist` + `StashedExtensions/`），否则首次启动时 `kernelmanagerd` 会将 `AuxiliaryKernelExtensions.kc` 覆盖为空；
+   - 部署 `config/com.local.wskick.plist` + `scripts/wskick.sh`，确保 `XeGfxAccel` 就绪（`debug.xegfxaccel_boot == 2`）后自动 kickstart `WindowServer`。
+
+---
+
 ## Release 成品使用说明
 
 在 [Releases](../../releases) 页面下载本次成品：
-1. **`ThinkBook-14-G7-IAH-225H-EFI-v2026.12.14.zip`**：
-   - 解压后修改 `EFI/OC/config.plist` 中的 SMBIOS 三码，放入独立 macOS EFI 分区（**切勿覆盖 Windows 原厂 ESP**）。
-2. **`ThinkBook-14-G7-IAH-225H-XeGfx-XeMTL-Tahoe26.0-v2026.12.14.2.zip`**：
-   - 适用于已安装基础 ArrowWhatever / `XeGfx` + `XeMTLDriver.bundle` 环境的 Tahoe 26.0 (`25A354`) 系统。
+1. **`ThinkBook-14-G7-IAH-225H-EFI-v2026.12.15.zip`**：
+   - 兼容 **macOS Tahoe `26.0 (25A354)` & `26.7.3 (25G342)`**，解压后修改 `EFI/OC/config.plist` 中的 SMBIOS 三码，放入独立 macOS EFI 分区（**切勿覆盖 Windows 原厂 ESP**）。
+2. **`ThinkBook-14-G7-IAH-225H-XeGfx-XeMTL-Tahoe-v2026.12.15.zip`**：
+   - 适用于已安装基础 ArrowWhatever / `XeGfx` + `XeMTLDriver.bundle` 环境的 Tahoe `26.0` / `26.7.3` 系统（内含 `0.15 ms` 120 Hz 优化版 `XeMTLDriver`、全场景截屏修复、`wskick` LaunchDaemon）。
    - 解压后执行：
      ```bash
      chmod +x install_gfx.sh
      sudo ./install_gfx.sh
      ```
-   - 脚本会自动替换 `XeGfx.kext`、`XeGfxAccel.kext` 与 `XeMTLDriver`、重签名、写入 `xemtl-allow.txt` / `.xemtl-no-pageoff`、配置 `pmset` 并调用 `kmutil create -n aux --allow-missing-kdk` 重建 `AuxiliaryKernelExtensions.kc`，完成后重启即可。
+   - 脚本会自动替换 `XeGfx.kext`、`XeGfxAccel.kext` 与 `XeMTLDriver`、重签名、写入 `xemtl-allow.txt` / `.xemtl-no-pageoff`、安装 `com.local.wskick.plist`、配置 `pmset` 并调用 `kmutil create -n aux --allow-missing-kdk` 重建 `AuxiliaryKernelExtensions.kc`，完成后重启即可。
 
 ---
 

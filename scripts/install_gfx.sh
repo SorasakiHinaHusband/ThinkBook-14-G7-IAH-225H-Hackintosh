@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ThinkBook 14 G7+ IAH (21TK / Ultra 5 225H) — XeGfx + XeMTLDriver Installer (macOS Tahoe 26.0 / 25A354)
+# ThinkBook 14 G7+ IAH (21TK / Ultra 5 225H) — XeGfx + XeMTLDriver Installer (macOS Tahoe 26.0 / 26.7.3)
 set -euo pipefail
 
 if [[ $EUID -ne 0 ]]; then
@@ -36,16 +36,27 @@ echo "==> 3. Configuring XeMTL allow-list & screenshot page-off fix"
 if [[ -f "$PKG_DIR/xemtl-allow.txt" ]]; then
   cp -f "$PKG_DIR/xemtl-allow.txt" /Library/GPUBundles/xemtl-allow.txt
 else
-  printf "# ArrowWhatever XeMTL allow-list\n-iconservicesagent\n*\n" > /Library/GPUBundles/xemtl-allow.txt
+  printf "# ArrowWhatever XeMTL allow-list\n-iconservicesagent\n-iconservicesd\n*\n" > /Library/GPUBundles/xemtl-allow.txt
 fi
 chmod 644 /Library/GPUBundles/xemtl-allow.txt
 touch /Library/GPUBundles/.xemtl-no-pageoff
 rm -f /Library/GPUBundles/.xemtl-pageoff-lazy
 
-echo "==> 4. Disabling unsafe idle sleep (XeGfx 5a19a73 lacks S0ix suspend/resume)"
+echo "==> 4. Installing WindowServer kickstart LaunchDaemon (for macOS 26.0 / 26.7.3)"
+if [[ -f "$PKG_DIR/wskick.sh" && -f "$PKG_DIR/com.local.wskick.plist" ]]; then
+  mkdir -p /usr/local/xegfx
+  cp -f "$PKG_DIR/wskick.sh" /usr/local/xegfx/wskick.sh
+  chown root:wheel /usr/local/xegfx/wskick.sh
+  chmod 755 /usr/local/xegfx/wskick.sh
+  cp -f "$PKG_DIR/com.local.wskick.plist" /Library/LaunchDaemons/com.local.wskick.plist
+  chown root:wheel /Library/LaunchDaemons/com.local.wskick.plist
+  chmod 644 /Library/LaunchDaemons/com.local.wskick.plist
+fi
+
+echo "==> 5. Disabling unsafe idle sleep (XeGfx 5a19a73 lacks S0ix suspend/resume)"
 pmset -a sleep 0 displaysleep 0 standby 0 autopoweroff 0 powernap 0 hibernatemode 0 disksleep 0 tcpkeepalive 0 proximitywake 0
 
-echo "==> 5. Rebuilding AuxiliaryKernelExtensions.kc (without requiring KDK)"
+echo "==> 6. Rebuilding AuxiliaryKernelExtensions.kc (without requiring KDK)"
 /usr/bin/kmutil create -n aux \
   --volume-root / \
   --allow-missing-kdk \
