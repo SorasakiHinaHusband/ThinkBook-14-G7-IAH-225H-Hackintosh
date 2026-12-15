@@ -1,5 +1,21 @@
 # Changelog
 
+## v2026.12.15.2 (Built-in PDM Microphone `ArlDmic` + `XeMTLDriver` `0026 -O2` + 90s Auto-Rollback Watchdog)
+
+### Added
+- **Built-in PDM digital microphone array (`ArlDmic v1.0.0`, full-duplex)**:
+  - Added compiled `ArlDmic.kext` to `EFI/OC/Kexts/` and enabled it in `EFI/OC/config.plist` immediately after `SimpleHDA.kext` (`MinKernel=25.0.0`, supports `-arldmicoff` kill-switch).
+  - Verified full-duplex capture (`Internal Microphone (DMIC)`) alongside ALC257 speaker playback on macOS Tahoe `26.7.3 (25G342)` with Intel production-signed SOF IPC4 firmware (`sof-bin v2026.09.2`).
+- **90-second boot auto-rollback watchdog (`com.local.gfx-watchdog`)**:
+  - Added `scripts/gfx-watchdog.sh`, `scripts/install-watchdog-and-snapshot.sh`, and `config/com.local.gfx-watchdog.plist`.
+  - Automatically backs up golden `XeMTLDriver.bundle`, `xemtl/*.dylib`, `XeGfx*.kext`, and `AuxiliaryKernelExtensions.kc` before graphics updates and rolls back + reboots if display flips fail to stabilize within 90 s.
+- **Archived verified `0026` patch**: Added `patches/0026-xemtl-stagemgr-60fps-ccs-standin-pool-and-zero-arc.patch`.
+
+### Improved
+- **`XeMTLDriver` rendering throughput (`0026` + `-O2` build)**:
+  - Ported offscreen `CCS_E`, `initStandin` pooling, `VkFramebuffer` caching, lock/ARC hot-path reductions and switched compiler optimization to `-O2`.
+  - Verified live `sysctl` improvements on `26.7.3`: average buffers per execbuf dropped **`296.7 -> 154.7` (`-47.9%`)**, max GPU surface sync wait dropped **`58.1 ms -> 44.4 ms` (`-23.6%`)**, max mark wait dropped **`61.2 ms -> 47.8 ms` (`-21.8%`)**.
+
 ## v2026.12.15 (macOS Tahoe 26.0 / 25A354 & 26.7.3 / 25G342 Dual-Version Support)
 
 ### Added
