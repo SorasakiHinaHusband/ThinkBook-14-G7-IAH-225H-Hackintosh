@@ -1,5 +1,28 @@
 # Changelog
 
+## v2026.12.16 (SDHC Reader + YogaSMC + Full `XeMTLDriver` `0036`)
+
+### Added
+- **BayHub O2Micro SDHC reader (`1217:8621`)**:
+  - Added `EFI/OC/Kexts/CtlnaSDXC.kext` (v1.9.0) and `DeviceProperties` entry `PciRoot(0x0)/Pci(0x1C,0x1)/Pci(0x0,0x0)` with `compatible = pci14e4,16bc`; enabled in `EFI/OC/config.plist`.
+  - Verified SD card detection and read on macOS Tahoe `26.7.3 (25G342)`.
+- **Lenovo IdeaVPC (`VPC2004`) battery/thermal control**:
+  - Added `EFI/OC/Kexts/YogaSMC.kext` (v1.5.3) and enabled it after `ECEnabler.kext`; verified it loads on `26.7.3`. Use the YogaSMC menu-bar app for the 80% charge limit and performance modes.
+- **Archived `0036` patch (adapted for the `0026` base)**: Added `patches/0036-xemtl-tile4-scanout-id-guard-and-retire-order.patch`; the `nvmtl_cmd_retire` / `nvmtl_keep_verdict` ordering hunks are already present in `0026` and are omitted so the patch applies cleanly after `0026`.
+- Documented the BE200/AWDL Sidecar limitation and Photos crash workaround in `README.md`.
+
+### Fixed
+- **Partial-window corruption (volume HUD, bilibili popups, WeChat/QQ single windows)**:
+  - Applied the full `0036` patch on top of the `0026` `-O2` build: Tile4/CCS state is keyed by `(IOSurfaceID, w, h, row)`, `nvmtl_roots_has_tile4()` protects read-only wrappers, and `nvmtl_cmd_retire()` hoists `nvmtl_keep_verdict`.
+  - Verified normal rendering on `26.7.3`.
+- **App-list text clipping**:
+  - Root-caused to the `0026` `initStandin` reuse pool without the matching `Mesa ANV 0027`; verified that `touch /private/tmp/xemtl-no-standin-pool` removes the clipping. Permanent compile-time disable is tracked in the README TODO.
+
+### Known Issues
+- Photos (`NeutrinoCore` / `IOSurface` assertion) still crashes; `-Photos` in `/Library/GPUBundles/xemtl-allow.txt` is an unverified workaround.
+- Sidecar / AirDrop / Handoff remain unavailable because AirportItlwm does not implement AWDL (no `awdl0`).
+- S0ix sleep/wake still requires an upstream `xg_i915_pm.c`.
+
 ## v2026.12.15.2 (Built-in PDM Microphone `ArlDmic` + `XeMTLDriver` `0026 -O2` + 90s Auto-Rollback Watchdog)
 
 ### Added

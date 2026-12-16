@@ -19,6 +19,8 @@
 | 无线 / 蓝牙 | Intel BE200 Wi-Fi 7 (`8086:272B`) + Bluetooth (`8087:0036`)（`26.0` / `26.4+` 双版本 `AirportItlwm` 自动切换） |
 | 声卡 / 扬声器 | Realtek ALC257 (`alcid=18`, 机身底部 2×2W 立体声扬声器) |
 | 触控板 | ELAN `ACPI\ELAN06FA` (I2C 轮询 `-vi2c-force-polling`) |
+| 读卡器 | BayHub O2Micro SDHC (`1217:8621`) → `CtlnaSDXC` v1.9.0（`compatible = pci14e4,16bc` 原生仿冒） |
+| EC / 电源 | Lenovo IdeaVPC (`VPC2004`) → `YogaSMC` v1.5.3（电池养护 / 性能模式） |
 | 系统 / 引导 | macOS Tahoe 26.0 (`25A354`) & 26.7.3 (`25G342`), OpenCore 1.0.8 (`MacBookPro16,2`) |
 
 ---
@@ -32,11 +34,15 @@
 - **核显硬件加速与流畅度优化**：
   - `OpenCore` 设置 `ResizeAppleGpuBars = -1` 并清理冲突的 `amfi=0x80`。
   - `XeGfx.kext` 接入 `xegfx.irqoff_check=0` / `xegfx.spin_panic` 启动参数，消除 20 ms 调试定时唤醒。
-  - `XeMTLDriver` 移植补丁 `0017`（沙盒着色器磁盘缓存 + 原子 `.tmp + rename` 落盘）、`0023`（`NVMTL_HC_SLOTS` 扩容 `96 -> 512` + LRU 驱逐 + 客户端 `IOSurface` 提交即时刷入内核 `XEMTL_FLUSH_APP_SURFACE`）、`0024`（描述符集哈希缓存 + 动态 SSBO，描述符集复用率从 ~36% 提升至 ~92%，描述符写入减少 ~94%）、`0026`（`WindowServer` 私有离屏 `CCS_E`、`initStandin` 复用池、`VkFramebuffer` 缓存、热路径去锁与 ARC 瘦身，配合 `-O2` 编译实测单次 execbuf buffer 数 `296.7 -> 154.7` **`-47.9%`**、最大 GPU 同步等待峰值 `58.1 -> 44.4 ms` **`-23.6%`**、最大 Mark 等待峰值 `61.2 -> 47.8 ms` **`-21.8%`**）、`0036`（`nvmtl_cmd_retire` 提前 `nvmtl_keep_verdict`）与 `0037`（客户端分级显存池）。
+  - `XeMTLDriver` 移植补丁 `0017`（沙盒着色器磁盘缓存 + 原子 `.tmp + rename` 落盘）、`0023`（`NVMTL_HC_SLOTS` 扩容 `96 -> 512` + LRU 驱逐 + 客户端 `IOSurface` 提交即时刷入内核 `XEMTL_FLUSH_APP_SURFACE`）、`0024`（描述符集哈希缓存 + 动态 SSBO，描述符集复用率从 ~36% 提升至 ~92%，描述符写入减少 ~94%）、`0026`（`WindowServer` 私有离屏 `CCS_E`、`initStandin` 复用池、`VkFramebuffer` 缓存、热路径去锁与 ARC 瘦身，配合 `-O2` 编译实测单次 execbuf buffer 数 `296.7 -> 154.7` **`-47.9%`**、最大 GPU 同步等待峰值 `58.1 -> 44.4 ms` **`-23.6%`**、最大 Mark 等待峰值 `61.2 -> 47.8 ms` **`-21.8%`**）、`0036`（Tile4/CCS 状态按 `(IOSurfaceID, w, h, row)` 防止 IOSurfaceID 复用误判、`nvmtl_roots_has_tile4` 只读保护与 `nvmtl_cmd_retire` 提前 `nvmtl_keep_verdict`）与 `0037`（客户端分级显存池）。
+    - 注意：`0026` 的 `initStandin` 复用池在未配套 `Mesa ANV 0027` 时可能导致应用列表的小字被横切；可执行 `touch /private/tmp/xemtl-no-standin-pool` 临时关闭（已实测有效，永久关闭需重新编译驱动）。
 - **机身内置 PDM 阵列麦克风 (`ArlDmic v1.0.0` 全双工)**：集成 `ArlDmic.kext`（`EFI/OC/Kexts/`，排在 `SimpleHDA.kext` 之后，`MinKernel=25.0.0`，支持 `-arldmicoff` 紧急禁用）+ `arldmicd`（Intel 官方签名 SOF IPC4 固件 `sof-bin v2026.09.2` + 动态 `SD10` 扬声器直通桥接）+ `ArlDmic.driver` CoreAudio HAL 插件，在 macOS Tahoe `26.7.3` 上已实测全双工录音与扬声器同时播放正常。
 - **90 秒自动回滚看门狗 (`com.local.gfx-watchdog`)**：新增 `scripts/gfx-watchdog.sh`、`scripts/install-watchdog-and-snapshot.sh` 与 `config/com.local.gfx-watchdog.plist`，替换图形组件前自动备份黄金套件（`XeMTLDriver.bundle`、`XeGfx*.kext`、`AuxiliaryKernelExtensions.kc`），重启 90 秒内未检测到画面输出（`debug.xegfxaccel_iop_xe_flips > 0` 且 `WindowServer` 稳定）则自动回滚并重启。
 - **QQ（Electron/Chromium）与视频控件闪烁**：配套合入 `0022`（`XeGfxAccel.kext` 允许非 WindowServer 客户端使用零拷贝 `IOSurface` GEM Ticket）+ `0021`（`XeGfx.kext` 内核级跨进程 `IOSurface` 隐式 GPU 围栏 `xg_surf_sync_exec_eb`）+ `0023`（`XEMTL_FLUSH_APP_SURFACE`），彻底消除跨进程竞态导致的画面疯狂闪烁。
 - **第三方应用图标纯黄色异常**：在 `/Library/GPUBundles/xemtl-allow.txt` 中排除 `-iconservicesagent`，恢复 Tahoe Liquid Glass 图标正常渲染。
+- **局部窗口花屏（音量条 / bilibili 弹窗 / 微信 QQ 单窗口）**：在 `0026` 基础上合入 `0036` 全量补丁（`patches/0036-xemtl-tile4-scanout-id-guard-and-retire-order.patch`），修复 IOSurfaceID 被内核回收复用后小尺寸 `LINEAR` 合成条带被误判为 `Tile4` 的问题，`26.7.3` 实测正常。
+- **BayHub O2Micro SDHC 读卡器（`1217:8621`）**：在 `DeviceProperties` 中为 `PciRoot(0x0)/Pci(0x1C,0x1)/Pci(0x0,0x0)` 注入 `compatible = pci14e4,16bc`，并集成 `CtlnaSDXC.kext` v1.9.0（`EFI/OC/Kexts/`，`IOProbeScore = 6000`），在 `26.7.3` 上 SD 卡可正常识别与读取。
+- **联想 EC 电池养护 / 性能模式**：集成 `YogaSMC.kext` v1.5.3（`EFI/OC/Kexts/`，匹配 `VPC2004` / `IdeaVPC`），实测加载正常；配合 [YogaSMC](https://github.com/zhen-zen/YogaSMC) 菜单栏 App 可设置 80% 充电上限、切换性能模式与查看风扇/温度。
 - **全场景截屏正常（系统原生 `Cmd+Shift+4`、纯桌面、微信、QQ 等第三方截屏）**：
   - 启用 `/Library/GPUBundles/.xemtl-no-pageoff` 并保留 `replayd` 在 `xemtl-allow.txt` 中正常使用 GPU。
   - 修复 `XeMTLDriver`（`NVMTLObjects.m` `commitAndWaitUntilSubmitted`）：当 `WindowServer` 命令缓冲区**仅写入非 scanout `IOSurface`**（截屏/离屏捕获）时等待 GPU 完成，而正常显示合成帧继续保持 `nvmtl_ws_kernel_waits()` 异步路径，彻底解决纯桌面/微信/QQ 截屏白屏与半截画面问题。
@@ -45,6 +51,9 @@
 ### 未修复 / 硬件限制
 - **免提 “Hey Siri”**：黑苹果无真 Mac 的 T2 芯片，免提语音唤醒 “Hey Siri” 受限于硬件机制不可用（内置 `ArlDmic` 麦克风已可用，可手动点击或快捷键触发 Siri）。
 - **S0ix 深度睡眠 / 息屏唤醒**：当前 `XeGfx` (`5a19a73`) 缺少 `xg_i915_pm.c` 电源管理挂起/恢复路径，暂以禁用空闲睡眠规避。
+- **AirDrop / Handoff / 通用剪贴板 / 随航（Sidecar）**：BE200 + `AirportItlwm` 当前不实现 Apple 私有 AWDL（系统中没有 `awdl0` 接口），设备发现始终为 0，属于驱动能力限制。可改用 LocalSend（局域网互传）或 Duet Display / Spacedesk（iPad 扩展屏）；社区已有实验性 AWDL 分支（如 [ForbiddenItlwm](https://github.com/zheznanohana/ForbiddenItlwm)、ReAWDL），但在 BE200 + macOS 26 上尚无可靠随航验证。
+- **「照片」闪退**：`NeutrinoCore` 渲染 `IOSurface` 时断言崩溃，尚未修复；可尝试在 `/Library/GPUBundles/xemtl-allow.txt` 中加入 `-Photos` 作为规避（待验证）。
+- **Dock 动态图标偶发纯黄（如日历）**：可尝试在 `/Library/GPUBundles/xemtl-allow.txt` 中加入 `-com.apple.dock.extra` 并清理图标缓存后重启（待验证）。
 - **机身扬声器数量说明**：本机物理上仅配备底部 2 个立体声扬声器（2W×2），键盘面开孔非独立发声单元，属正常硬件设计。
 
 ### 待修复 / 后续计划 (TODO)
@@ -52,7 +61,12 @@
 - [x] 修复 QQ（Electron/Chromium）与视频控件闪烁（`v2026.12.14.2` 合入 `0021` + `0022` + `0023` 已修复）。
 - [x] 移植并验证 `ArlDmic` 三层全双工驱动栈（`ArlDmic.kext` + `arldmicd` + `ArlDmic.driver`），打通机身内建 PDM 阵列麦克风（`v2026.12.15.2` 已在 `26.7.3` 实测通过）。
 - [x] 移植 `0026`（`-O2` 编译）优化 `XeMTLDriver` 渲染吞吐与同步等待峰值，并配套 90 秒开机自动回滚看门狗（`v2026.12.15.2` 已实测通过）。
-- [ ] 升级 `XeGfx` / `XeMTLDriver` 至更新的上游 `WTLIntelGfx` 基线，以完整合入 `fromnowon` 的 S0ix 睡眠唤醒、动态 PSR1 + DMC DC5 省电、Media GT1 视频硬解（H.264 / HEVC / AV1 / VP9，注：`5a19a73` 旧基线实测拉起 `xegfx-media-gt` 会启动失败）与 `0028`/`0035` 连续多页 shmem 优化。
+- [x] 集成 BayHub O2Micro SDHC 读卡器（`CtlnaSDXC.kext` + `compatible` 仿冒）并验证 SD 卡识别与读取（`v2026.12.16` 已在 `26.7.3` 实测）。
+- [x] 集成 `YogaSMC.kext` v1.5.3（电池养护 / 性能模式）并验证加载（`v2026.12.16`）。
+- [x] 合入 `XeMTLDriver` `0036` 全量补丁，修复局部窗口花屏（`v2026.12.16` 已实测）。
+- [ ] 定位并修复「照片」闪退（`NeutrinoCore` / `IOSurface` 断言）；临时规避：`-Photos` 加入 `/Library/GPUBundles/xemtl-allow.txt`（待验证）。
+- [ ] 永久关闭 `0026` 的 `initStandin` 复用池（当前用 `/private/tmp/xemtl-no-standin-pool` 规避小字横切）。
+- [ ] 等待上游公开 `XeGfx` S0ix 源码并升级基线（已审计 `WTLIntelGfx v0.0.48`：不含 `xg_display_hook.c` / 3K 120 Hz KMS，直接替换会退回 60 Hz 软拷贝；仍需动态 PSR1+DC5、Media GT1 视频硬解与 `0028`/`0035` 连续多页 shmem 优化）。
 - [x] 适配 **macOS Tahoe 26.7.3 (`25G342`)** 双版本通用 EFI（`AirportItlwm` `MinKernel`/`MaxKernel` 自动切换）与 `XeGfx` / `XeMTLDriver` 验证（`v2026.12.15` 已完成）。
 
 ---
@@ -112,4 +126,5 @@
 - **[watchthelight-labs/WTLLegionCbmrFix](https://github.com/watchthelight-labs/WTLLegionCbmrFix)**：精准定位并彻底解决联想笔记本 BIOS `cbmr_driver.efi` 导致的 `0x180000000` `pmap_recycle_page` 随机内核崩溃问题。
 - **[acidanthera/OpenCorePkg](https://github.com/acidanthera/OpenCorePkg)**、`Lilu`、`VirtualSMC`、`AppleALC`、`RestrictEvents`、`NVMeFix`、`BrightnessKeys`、`CpuTscSync`、`VoodooPS2`、`VoodooI2C` 等 Acidanthera 及社区核心驱动团队。
 - **[OpenIntelWireless](https://github.com/OpenIntelWireless)** 及 **Eric-AirportItlwm** 贡献者：为 Intel BE200 Wi-Fi 7 与蓝牙提供 macOS Tahoe 26.0 (`25A354`) 驱动支持。
+- **[zhen-zen/YogaSMC](https://github.com/zhen-zen/YogaSMC)**：提供 `IdeaVPC` 电池养护模式 / 性能模式控制；以及 **CtlnaSDXC** 维护者提供的 BayHub/O2Micro SDHC 读卡器驱动。
 - **SimpleHDA / S0ixStandby / USBToolBox** 等社区项目作者。
