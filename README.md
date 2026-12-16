@@ -46,7 +46,9 @@
 - **全场景截屏正常（系统原生 `Cmd+Shift+4`、纯桌面、微信、QQ 等第三方截屏）**：
   - 启用 `/Library/GPUBundles/.xemtl-no-pageoff` 并保留 `replayd` 在 `xemtl-allow.txt` 中正常使用 GPU。
   - 修复 `XeMTLDriver`（`NVMTLObjects.m` `commitAndWaitUntilSubmitted`）：当 `WindowServer` 命令缓冲区**仅写入非 scanout `IOSurface`**（截屏/离屏捕获）时等待 GPU 完成，而正常显示合成帧继续保持 `nvmtl_ws_kernel_waits()` 异步路径，彻底解决纯桌面/微信/QQ 截屏白屏与半截画面问题。
-- **基础硬件**：BE200 Wi-Fi 7（`EFI/OC/config.plist` 按内核版本自动加载：`25.0.0`–`25.3.99` 使用 `AirportItlwm.kext`，`25.4.0`–`25.99.99` 使用 `AirportItlwm-Tahoe-BE200.kext` `FIX31-20261109`）、蓝牙、ALC257 扬声器、ELAN 触控板、键盘、电池电量、USB 定制映射均在 `26.0` 与 `26.7.3` 下工作正常。
+- **基础硬件**：BE200 Wi-Fi 7（`EFI/OC/config.plist` 按内核版本自动加载：`25.0.0`–`25.3.99` 使用 `AirportItlwm.kext`，`25.4.0`–`25.99.99` 使用 `AirportItlwm-Tahoe-BE200.kext` `FIX31-20261109`）、蓝牙、ALC257 扬声器、**内建 PDM 阵列麦克风 (`ArlDmic`)**、**BayHub O2Micro (`1217:8621`) SDHC/SDXC 读卡器（`CtlnaSDXC.kext` v1.9.0 + `pci14e4,16bc` 仿冒）**、**联想 EC 控制（`YogaSMC.kext` v1.5.3，支持电池 80% 养护阈值与性能模式）**、ELAN 触控板、键盘、电池电量、USB 定制映射均在 `26.7.3` 下工作正常。
+- **局部弹窗/小区域花屏修复**：完整合入 `0036`（`Tile4` `(id, w, h, row)` 四元组防覆写 + `h >= 600` & `MTLTextureUsageRenderTarget` 严格校验 + `nvmtl_roots_has_tile4` 只读包装器保护）并默认关闭 `0026` 的 `standin-pool`（避免未配套 `Mesa ANV 0027` 时出现文字横切/小花块），彻底消除音量条、bilibili 弹窗、微信/QQ 单窗口偶发局部花屏。
+- **合盖防睡死规避**：通过 `sudo pmset -a disablesleep 1 sleep 0 displaysleep 0 standby 0 autopoweroff 0 hibernatemode 0` 彻底避免当前无 `xg_i915_pm.c` 基线下合盖进入 S0ix 睡死。
 
 ### 未修复 / 硬件限制
 - **免提 “Hey Siri”**：黑苹果无真 Mac 的 T2 芯片，免提语音唤醒 “Hey Siri” 受限于硬件机制不可用（内置 `ArlDmic` 麦克风已可用，可手动点击或快捷键触发 Siri）。

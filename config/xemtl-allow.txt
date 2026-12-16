@@ -1,4 +1,5 @@
 # ArrowWhatever XeMTL allow-list
 -iconservicesagent
 -iconservicesd
+-com.apple.dock.extra
 *
