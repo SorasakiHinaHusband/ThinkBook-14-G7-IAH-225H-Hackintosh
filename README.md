@@ -104,16 +104,17 @@
 ## Release 成品使用说明
 
 在 [Releases](../../releases) 页面下载本次成品：
-1. **`ThinkBook-14-G7-IAH-225H-EFI-v2026.12.15.zip`**：
-   - 兼容 **macOS Tahoe `26.0 (25A354)` & `26.7.3 (25G342)`**，解压后修改 `EFI/OC/config.plist` 中的 SMBIOS 三码，放入独立 macOS EFI 分区（**切勿覆盖 Windows 原厂 ESP**）。
-2. **`ThinkBook-14-G7-IAH-225H-XeGfx-XeMTL-Tahoe-v2026.12.15.zip`**：
-   - 适用于已安装基础 ArrowWhatever / `XeGfx` + `XeMTLDriver.bundle` 环境的 Tahoe `26.0` / `26.7.3` 系统（内含 `0.15 ms` 120 Hz 优化版 `XeMTLDriver`、全场景截屏修复、`wskick` LaunchDaemon）。
+1. **`ThinkBook-14-G7-IAH-225H-EFI-v2026.12.16.zip`**：
+   - 兼容 **macOS Tahoe `26.0 (25A354)` & `26.7.3 (25G342)`**，已包含 `CtlnaSDXC.kext`（BayHub SDHC 仿冒）与 `YogaSMC.kext`（电池养护 / 性能模式）；解压后修改 `EFI/OC/config.plist` 中的 SMBIOS 三码，放入独立 macOS EFI 分区（**切勿覆盖 Windows 原厂 ESP**）。
+2. **`ThinkBook-14-G7-IAH-225H-XeGfx-XeMTL-Tahoe-v2026.12.16.zip`**：
+   - 适用于已安装基础 ArrowWhatever / `XeGfx` + `XeMTLDriver.bundle` 环境的 Tahoe `26.0` / `26.7.3` 系统（内含 `XeGfx.kext` / `XeGfxAccel.kext`、`0026 + 0036` 版 `XeMTLDriver`（修复局部窗口花屏）、`0.15 ms` 120 Hz 优化、全场景截屏修复、`wskick` LaunchDaemon）。
    - 解压后执行：
      ```bash
      chmod +x install_gfx.sh
      sudo ./install_gfx.sh
      ```
    - 脚本会自动替换 `XeGfx.kext`、`XeGfxAccel.kext` 与 `XeMTLDriver`、重签名、写入 `xemtl-allow.txt` / `.xemtl-no-pageoff`、安装 `com.local.wskick.plist`、配置 `pmset` 并调用 `kmutil create -n aux --allow-missing-kdk` 重建 `AuxiliaryKernelExtensions.kc`，完成后重启即可。
+   - 若应用列表的小字出现横切，执行 `touch /private/tmp/xemtl-no-standin-pool` 后注销或重启即可临时关闭 `0026` 的 `initStandin` 复用池。
 
 ---
 
