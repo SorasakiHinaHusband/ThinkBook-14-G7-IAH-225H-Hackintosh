@@ -1,5 +1,18 @@
-# ArrowWhatever XeMTL allow-list
+# ArrowWhatever XeMTL allow-list (top-down first-match, supports * wildcards)
+# 1. System icon daemons (prevent solid-yellow icons)
 -iconservicesagent
 -iconservicesd
 -com.apple.dock.extra
+
+# 2. Keep real Chromium browsers hardware-accelerated (allow BEFORE wildcard deny)
+Google Chrome Helper*
+Microsoft Edge Helper*
+Brave Browser Helper*
+Arc Helper*
+
+# 3. Auto-fallback ALL Electron / CEF helpers to flicker-free software compositing
+#    (Main Electron/CEF processes are also auto-detected via Electron/CEF framework check)
+-*Helper*
+
+# 4. Hardware-accelerate everything else (WindowServer, native apps, video players)
 *

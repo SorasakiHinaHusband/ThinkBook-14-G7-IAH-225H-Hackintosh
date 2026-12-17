@@ -1,5 +1,18 @@
 # Changelog
 
+## v2026.12.17 (Auto Electron/CEF Flicker Immunity + Wildcard Allow-List + `ThinkBookPerf` Menu Bar Tool)
+
+### Added
+- **Native macOS menu bar performance & control utility (`tools/ThinkBookPerf/`)**:
+  - Pure Swift + AppKit (`~129 KB`, zero third-party dependencies) displaying live CPU %, Intel Arc 130T GPU clock (`act/req/min/max` + live flip FPS), smoothed battery discharge wattage / AC passthrough status, and refresh rate.
+  - One-click Turbo / Balanced / Eco presets, direct `debug.xegfx_gt_min` (`800 / 1400 / 2200 MHz`) control, passwordless `120 Hz ↔ 60 Hz` switching, `disablesleep` guard toggle, and LaunchAgent auto-start.
+- **Automatic Electron / CEF anti-flicker & wildcard allow-list (`patches/xemtl-wildcard-and-electron-autofix.patch`)**:
+  - Added POSIX `fnmatch` wildcard matching to `XeMTLDevice.m` allow-list parser (`config/xemtl-allow.txt`) and automatic detection of `Electron Framework.framework` / `Chromium Embedded Framework.framework` (overrideable via `XEMTL_ALLOW_ELECTRON=1`).
+  - Explicitly keeps real Chromium browsers (`Chrome` / `Edge` / `Brave` / `Arc`), `WindowServer`, and native apps fully GPU-accelerated while automatically preventing cross-process `IOSurface` flicker on all current and future Electron/CEF apps without manual per-app configuration.
+
+### Fixed
+- Rebuilt `XeMTLDriver` with pure full `0036` (`-O2`, without uncoupled `0026` offscreen changes) to eliminate card/window washout while keeping popup/HUD Tile4 corruption fixed.
+
 ## v2026.12.16 (SDHC Reader + YogaSMC + Full `XeMTLDriver` `0036`)
 
 ### Added

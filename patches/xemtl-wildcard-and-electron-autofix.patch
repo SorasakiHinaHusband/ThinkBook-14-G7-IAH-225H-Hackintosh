@@ -1,0 +1,108 @@
+--- /Users/teto/src/aw-build/NvGfx-497d521/plugin/XeMTLDevice.m	2026-12-14 23:14:29
++++ /Users/teto/.gemini/antigravity/scratch/XeMTL-pure-0036-build/plugin/XeMTLDevice.m	2026-12-17 09:35:46
+@@ -13,6 +13,7 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <fnmatch.h>
+ #include <syslog.h>
+ #include <unistd.h>
+ #include <stdint.h>
+@@ -698,6 +699,16 @@
+           nvlog("  headless GPU: no device for WindowServer (it composites on the GPU that owns the display)"); return false; } }
+     if (getenv("XEMTL_ENABLE")) return true;
+     if (!strcmp(me, "mtlprobe") || !strcmp(me, "nvmtltest") || !strcmp(me, "nvmtlrender")) return true;
++    // Auto-detect Electron / CEF apps (main process + helpers) to prevent cross-process IOSurface flicker
++    if (strcmp(me, "WindowServer") != 0 && !getenv("XEMTL_ALLOW_ELECTRON")) {
++        NSString *fwDir = [[NSBundle mainBundle] privateFrameworksPath];
++        if (fwDir && (
++            [[NSFileManager defaultManager] fileExistsAtPath:[fwDir stringByAppendingPathComponent:@"Electron Framework.framework"]] ||
++            [[NSFileManager defaultManager] fileExistsAtPath:[fwDir stringByAppendingPathComponent:@"Chromium Embedded Framework.framework"]])) {
++            nvlog("  auto-denied Electron/CEF app: %s (set XEMTL_ALLOW_ELECTRON=1 to override)", me);
++            return false;
++        }
++    }
+     FILE *f = fopen("/Library/GPUBundles/xemtl-allow.txt", "r");
+     if (!f) f = fopen("/Library/Extensions/xemtl-allow.txt", "r");
+     if (!f) { nvlog("  no allow-list readable from this process: no device for %s (cannot read nvmtl-allow.txt)", me); return false; }
+@@ -706,10 +717,10 @@
+         char *nl = strpbrk(line, "\r\n"); if (nl) *nl = 0;
+         char *p = line; while (*p == ' ' || *p == '\t') p++;
+         if (!*p || *p == '#') continue;
+-        if (*p == '-') { p++; while (*p == ' ' || *p == '\t') p++; if (!strcmp(p, me)) { nvlog("  denied by list: no device for %s", me); fclose(f); return false; } continue; }
++        if (*p == '-') { p++; while (*p == ' ' || *p == '\t') p++; if (fnmatch(p, me, 0) == 0) { nvlog("  denied by list: no device for %s (rule %s)", me, p); fclose(f); return false; } continue; }
+         bool armedOnly = false;
+         if (*p == '!') { armedOnly = true; p++; while (*p == ' ' || *p == '\t') p++; }
+-        if (strcmp(p, "*") && strcmp(p, me)) continue;
++        if (strcmp(p, "*") && fnmatch(p, me, 0) != 0) continue;
+         if (armedOnly && !nvmtl_accel_armed()) {
+             nvlog("  '%s' is armed-only and debug.xegfxaccelfb reads 0 -- no device (arm it with sysctl -w debug.xegfxaccelfb=1)", me);
+             break;
+@@ -1246,15 +1257,16 @@
+ // <wtl> §32.16 Tile4 scanout: which layout a texture over WindowServer's surface should have.  A scanout surface (the
+ // accelerator flipped it lately) that fills a whole BGRA8 surface with 128-byte-aligned rows is drawn Tile4 into its own
+ // pages: a linear render target costs ANV 8-13x the GPU time (tools/rt-bench.c).  Everything else stays linear.
+-static int nvmtl_tile4_want(IOSurfaceRef surf, NSUInteger plane, size_t w, size_t h, uint32_t vkf)
++static int nvmtl_tile4_want(IOSurfaceRef surf, NSUInteger plane, size_t w, size_t h, uint32_t vkf, NSUInteger usage)
+ {
+     static int ws = -1;
+     if (ws < 0) ws = getprogname() && !strcmp(getprogname(), "WindowServer");
+     if (!ws || !surf || plane != 0 || IOSurfaceGetPlaneCount(surf) > 1 || !nvmtl_vk_surface_host_on()) return 0;
++    if (!(usage & MTLTextureUsageRenderTarget)) return 0;
+     if (vkf != VK_FORMAT_B8G8R8A8_UNORM && vkf != VK_FORMAT_B8G8R8A8_SRGB) return 0;
+     const size_t row = IOSurfaceGetBytesPerRow(surf);
+-    if (w != IOSurfaceGetWidth(surf) || h != IOSurfaceGetHeight(surf) || row != w * 4 || row % 128 || w < 1024) return 0;
+-    return nvmtl_vk_tile4_scanout(IOSurfaceGetID(surf));
++    if (w != IOSurfaceGetWidth(surf) || h != IOSurfaceGetHeight(surf) || row != w * 4 || (row & 127u) || w < 1024 || h < 600 || (h & 31u)) return 0;
++    return nvmtl_vk_tile4_scanout_dim(IOSurfaceGetID(surf), (uint32_t)w, (uint32_t)h, (uint32_t)row);
+ }
+ extern int nvmtl_tile4_relayout(id<MTLDevice> dev, XeMTLTexture *from, XeMTLTexture *to);
+ // §36.12 page-off (docs/36-APPLE-INTEL-DRIVER.md): a full-size BGRA8 surface WindowServer draws into, that is not a
+@@ -1280,13 +1292,14 @@
+     if (!surf || plane != 0 || IOSurfaceGetPlaneCount(surf) > 1 || !(usage & MTLTextureUsageRenderTarget)) return 0;
+     if (vkf != VK_FORMAT_B8G8R8A8_UNORM && vkf != VK_FORMAT_B8G8R8A8_SRGB) return 0;
+     if (w != IOSurfaceGetWidth(surf) || h != IOSurfaceGetHeight(surf) || IOSurfaceGetBytesPerRow(surf) < w * 4 || w < 1024 || h < 600) return 0;
+-    if (nvmtl_vk_is_scanout(IOSurfaceGetID(surf))) return 0;
++    if (nvmtl_vk_is_scanout_dim(IOSurfaceGetID(surf), (uint32_t)w, (uint32_t)h, (uint32_t)IOSurfaceGetBytesPerRow(surf))) return 0;
+     extern int nvmtl_po_denied(IOSurfaceRef s);
+     return nvmtl_vk_po_on() && !nvmtl_po_denied(surf);
+ }
+ void nvmtl_po_register(XeMTLTexture *t);
+ void nvmtl_roots_add(XeMTLTexture *t);
+ int nvmtl_roots_others(IOSurfaceRef s, XeMTLTexture *except);
++int nvmtl_roots_has_tile4(IOSurfaceRef s);
+ void nvmtl_po_demote_now(XeMTLTexture *r);
+ void nvmtl_surface_barrier(XeMTLTexture *t);
+ int nvmtl_po_prepare(XeMTLTexture *t);
+@@ -1337,10 +1350,18 @@
+     {
+         static _Atomic int t4fail;   // three failed re-layouts: no more attempts (each one waits for the GPU)
+         const uint32_t sid = surf ? IOSurfaceGetID(surf) : 0;
+-        const int have0 = (backing && backing->_hostImg) ? backing->_tile4 : (sid ? nvmtl_vk_tile4_content(sid) : 0);
+-        const int want = atomic_load(&t4fail) >= 3 ? have0 : nvmtl_tile4_want(surf, plane, w, h, vkf);
++        const size_t srow = surf ? IOSurfaceGetBytesPerRow(surf) : 0;
++        const int isRT = (d.usage & MTLTextureUsageRenderTarget) != 0;
++        if (isRT && sid && plane == 0 && IOSurfaceGetPlaneCount(surf) <= 1) {
++            nvmtl_vk_tile4_note_dim(sid, (uint32_t)IOSurfaceGetWidth(surf), (uint32_t)IOSurfaceGetHeight(surf), (uint32_t)srow);
++        }
++        int have0 = 0;
++        if (backing && backing->_hostImg) have0 = backing->_tile4 ? 1 : 0;
++        else if (!isRT) have0 = surf ? nvmtl_roots_has_tile4(surf) : 0;
++        else if (sid) have0 = nvmtl_vk_tile4_content_dim(sid, (uint32_t)w, (uint32_t)h, (uint32_t)srow);
++        const int want = (!isRT || atomic_load(&t4fail) >= 3) ? have0 : nvmtl_tile4_want(surf, plane, w, h, vkf, d.usage);
+         const int have = have0;
+-        if (sid && (backing == nil || backing->_hostImg) && want != have) {
++        if (isRT && sid && (backing == nil || backing->_hostImg) && want != have) {
+             XeMTLTexture *from = backing, *to = [XeMTLTexture new];
+             if (!from) {
+                 from = [XeMTLTexture new]; from->_tile4 = have ? YES : NO;
+@@ -1355,7 +1376,8 @@
+                 to->_fmt = d.pixelFormat; to->_stex = to->_i.storage != 0; to->_usage = d.usage; to->_ropt = t->_ropt; to->_fbo = t->_fbo;
+                 nvmtl_texture_desc_swizzle(to, d);
+                 if (nvmtl_tile4_relayout(self, from, to)) {
+-                    nvmtl_vk_tile4_content_set(sid, want);
++                    nvmtl_vk_tile4_content_set_dim(sid, (uint32_t)w, (uint32_t)h, (uint32_t)srow, want);
++                    nvmtl_vk_tile4_note_dim(sid, (uint32_t)w, (uint32_t)h, (uint32_t)srow);
+                     (void)nvmtl_vk_surface_gpu_mark2(sid, 2, want);	// the accelerator scans it with the new layout
+                     [cache setObject:to forKey:[key copy]]; nvmtl_roots_add(to);   // <wtl> §37.7 v10-copy1
+                     backing = to;

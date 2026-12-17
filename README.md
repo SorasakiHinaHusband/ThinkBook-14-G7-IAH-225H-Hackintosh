@@ -47,7 +47,10 @@
   - 启用 `/Library/GPUBundles/.xemtl-no-pageoff` 并保留 `replayd` 在 `xemtl-allow.txt` 中正常使用 GPU。
   - 修复 `XeMTLDriver`（`NVMTLObjects.m` `commitAndWaitUntilSubmitted`）：当 `WindowServer` 命令缓冲区**仅写入非 scanout `IOSurface`**（截屏/离屏捕获）时等待 GPU 完成，而正常显示合成帧继续保持 `nvmtl_ws_kernel_waits()` 异步路径，彻底解决纯桌面/微信/QQ 截屏白屏与半截画面问题。
 - **基础硬件**：BE200 Wi-Fi 7（`EFI/OC/config.plist` 按内核版本自动加载：`25.0.0`–`25.3.99` 使用 `AirportItlwm.kext`，`25.4.0`–`25.99.99` 使用 `AirportItlwm-Tahoe-BE200.kext` `FIX31-20261109`）、蓝牙、ALC257 扬声器、**内建 PDM 阵列麦克风 (`ArlDmic`)**、**BayHub O2Micro (`1217:8621`) SDHC/SDXC 读卡器（`CtlnaSDXC.kext` v1.9.0 + `pci14e4,16bc` 仿冒）**、**联想 EC 控制（`YogaSMC.kext` v1.5.3，支持电池 80% 养护阈值与性能模式）**、ELAN 触控板、键盘、电池电量、USB 定制映射均在 `26.7.3` 下工作正常。
-- **局部弹窗/小区域花屏修复**：完整合入 `0036`（`Tile4` `(id, w, h, row)` 四元组防覆写 + `h >= 600` & `MTLTextureUsageRenderTarget` 严格校验 + `nvmtl_roots_has_tile4` 只读包装器保护）并默认关闭 `0026` 的 `standin-pool`（避免未配套 `Mesa ANV 0027` 时出现文字横切/小花块），彻底消除音量条、bilibili 弹窗、微信/QQ 单窗口偶发局部花屏。
+- **局部弹窗/小区域花屏修复与 Electron/CEF 全自动防闪烁**：
+  - 完整合入纯净 `0036`（`Tile4` `(id, w, h, row)` 四元组防覆写 + `h >= 600` & `MTLTextureUsageRenderTarget` 严格校验 + `nvmtl_roots_has_tile4` 只读包装器保护）并以 `-O2` 编译，彻底消除音量条、bilibili 弹窗、微信/QQ 单窗口局部花屏。
+  - 为 `XeMTLDriver` 增加 `fnmatch` 通配符规则与 **Electron / CEF 应用自动探测**（检测 `Electron Framework.framework` / `Chromium Embedded Framework.framework`，配合 `config/xemtl-allow.txt` 放行 Chrome/Edge/Brave/Arc 浏览器并用 `-*Helper*` 自动接管所有 Electron/CEF 子进程），网易云音乐、Antigravity、VS Code、QQ 等全自动免疫跨进程闪烁，零手动配置。
+- **顶部菜单栏性能监控与调控工具 (`tools/ThinkBookPerf`)**：纯原生 Swift + AppKit 菜单栏工具（`ThinkBookPerf.app`），实时显示 CPU 占用、Intel Arc 130T 核显主频（`act/req/min/max` + 帧翻转 FPS）、平滑电池放电功耗 / AC 直供电状态，支持一键切换性能/均衡/续航模式、直调 `debug.xegfx_gt_min`、`120 Hz ↔ 60 Hz` 免密秒切与防合盖睡死开关。
 - **合盖防睡死规避**：通过 `sudo pmset -a disablesleep 1 sleep 0 displaysleep 0 standby 0 autopoweroff 0 hibernatemode 0` 彻底避免当前无 `xg_i915_pm.c` 基线下合盖进入 S0ix 睡死。
 
 ### 未修复 / 硬件限制
