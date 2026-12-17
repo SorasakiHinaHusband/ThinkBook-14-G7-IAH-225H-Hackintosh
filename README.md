@@ -60,7 +60,8 @@
 - **AirDrop / Handoff / 通用剪贴板 / 随航（Sidecar）**：BE200 + `AirportItlwm` 当前不实现 Apple 私有 AWDL（系统中没有 `awdl0` 接口），设备发现始终为 0，属于驱动能力限制。可改用 LocalSend（局域网互传）或 Duet Display / Spacedesk（iPad 扩展屏）；社区已有实验性 AWDL 分支（如 [ForbiddenItlwm](https://github.com/zheznanohana/ForbiddenItlwm)、ReAWDL），但在 BE200 + macOS 26 上尚无可靠随航验证。
 - **「照片」闪退**：`NeutrinoCore` 渲染 `IOSurface` 时断言崩溃，尚未修复；可尝试在 `/Library/GPUBundles/xemtl-allow.txt` 中加入 `-Photos` 作为规避（待验证）。
 - **Dock 动态图标偶发纯黄（如日历）**：可尝试在 `/Library/GPUBundles/xemtl-allow.txt` 中加入 `-com.apple.dock.extra` 并清理图标缓存后重启（待验证）。
-- **部分 Qt OpenGL 办公软件渲染兼容问题（WPS Office for Mac）**：WPS 定制的 `QtOpenGLKso` 强依赖非空 Metal 设备且内容区走苹果 OpenGL-over-Metal → `XeMTLDriver` `NVMTLGL` 桥接，当前在卡片阴影蒙版/圆角与部分控件上会出现黑点锯齿或斜切条纹（属于上游 `NVMTLGL` 桥接对 Qt OpenGL 的兼容限制）；日常主力办公建议使用 Microsoft Office for Mac / Pages / LibreOffice。
+- **照片（Photos.app）**：已恢复可正常打开浏览图库，但偶发点开单张大图时触发 `NeutrinoCore` 渲染断言闪退。
+- **部分 Qt OpenGL 办公软件渲染兼容问题（WPS Office for Mac）**：WPS 定制的 `QtOpenGLKso` 强依赖非空 Metal 设备且内容区走苹果 OpenGL-over-Metal → `XeMTLDriver` `NVMTLGL` 桥接，当前在卡片阴影蒙版/圆角与部分控件上会出现黑点锯齿或斜切条纹（属于上游 `NVMTLGL` 桥接对 Qt OpenGL 的兼容限制）；日常主力办公建议使用 Microsoft Office 365 for Mac（实测完全正常） / Pages / LibreOffice。
 - **机身扬声器数量说明**：本机物理上仅配备底部 2 个立体声扬声器（2W×2），键盘面开孔非独立发声单元，属正常硬件设计。
 
 ### 待修复 / 后续计划 (TODO)
