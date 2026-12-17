@@ -9,6 +9,11 @@
 - **Automatic Electron / CEF anti-flicker & wildcard allow-list (`patches/xemtl-wildcard-and-electron-autofix.patch`)**:
   - Added POSIX `fnmatch` wildcard matching to `XeMTLDevice.m` allow-list parser (`config/xemtl-allow.txt`) and automatic detection of `Electron Framework.framework` / `Chromium Embedded Framework.framework` (overrideable via `XEMTL_ALLOW_ELECTRON=1`).
   - Explicitly keeps real Chromium browsers (`Chrome` / `Edge` / `Brave` / `Arc`), `WindowServer`, and native apps fully GPU-accelerated while automatically preventing cross-process `IOSurface` flicker on all current and future Electron/CEF apps without manual per-app configuration.
+- **Privacy permission helper (`scripts/grant-tcc.sh`)**:
+  - Added one-command `TCC.db` helper (`mic` / `cam` / `screen` / `all`) to grant permissions to remote-desktop & chat apps when `amfi_get_out_of_my_way=0x1` suppresses macOS TCC prompt dialogs.
+
+### Known Issues
+- **WPS Office for Mac (`QtOpenGLKso`)**: Renders content via Apple OpenGL-over-Metal (`NVMTLGL` bridge) and currently shows shadow/mask artifacts on cards/widgets; use Microsoft Office for Mac, Pages, or LibreOffice as workaround.
 
 ### Fixed
 - Rebuilt `XeMTLDriver` with pure full `0036` (`-O2`, without uncoupled `0026` offscreen changes) to eliminate card/window washout while keeping popup/HUD Tile4 corruption fixed.

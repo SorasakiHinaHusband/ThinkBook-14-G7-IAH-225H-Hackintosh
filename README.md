@@ -51,6 +51,7 @@
   - 完整合入纯净 `0036`（`Tile4` `(id, w, h, row)` 四元组防覆写 + `h >= 600` & `MTLTextureUsageRenderTarget` 严格校验 + `nvmtl_roots_has_tile4` 只读包装器保护）并以 `-O2` 编译，彻底消除音量条、bilibili 弹窗、微信/QQ 单窗口局部花屏。
   - 为 `XeMTLDriver` 增加 `fnmatch` 通配符规则与 **Electron / CEF 应用自动探测**（检测 `Electron Framework.framework` / `Chromium Embedded Framework.framework`，配合 `config/xemtl-allow.txt` 放行 Chrome/Edge/Brave/Arc 浏览器并用 `-*Helper*` 自动接管所有 Electron/CEF 子进程），网易云音乐、Antigravity、VS Code、QQ 等全自动免疫跨进程闪烁，零手动配置。
 - **顶部菜单栏性能监控与调控工具 (`tools/ThinkBookPerf`)**：纯原生 Swift + AppKit 菜单栏工具（`ThinkBookPerf.app`），实时显示 CPU 占用、Intel Arc 130T 核显主频（`act/req/min/max` + 帧翻转 FPS）、平滑电池放电功耗 / AC 直供电状态，支持一键切换性能/均衡/续航模式、直调 `debug.xegfx_gt_min`、`120 Hz ↔ 60 Hz` 免密秒切与防合盖睡死开关。
+- **一键隐私权限授权脚本 (`scripts/grant-tcc.sh`)**：针对 `amfi_get_out_of_my_way=0x1` 导致系统设置无法弹出麦克风/摄像头/屏幕录制授权弹窗的问题，支持一行命令直接向 `TCC.db` 写入授权（如 `grant-tcc all /Applications/ToDesk.app`、`grant-tcc mic /Applications/WeChat.app`）。
 - **合盖防睡死规避**：通过 `sudo pmset -a disablesleep 1 sleep 0 displaysleep 0 standby 0 autopoweroff 0 hibernatemode 0` 彻底避免当前无 `xg_i915_pm.c` 基线下合盖进入 S0ix 睡死。
 
 ### 未修复 / 硬件限制
@@ -59,6 +60,7 @@
 - **AirDrop / Handoff / 通用剪贴板 / 随航（Sidecar）**：BE200 + `AirportItlwm` 当前不实现 Apple 私有 AWDL（系统中没有 `awdl0` 接口），设备发现始终为 0，属于驱动能力限制。可改用 LocalSend（局域网互传）或 Duet Display / Spacedesk（iPad 扩展屏）；社区已有实验性 AWDL 分支（如 [ForbiddenItlwm](https://github.com/zheznanohana/ForbiddenItlwm)、ReAWDL），但在 BE200 + macOS 26 上尚无可靠随航验证。
 - **「照片」闪退**：`NeutrinoCore` 渲染 `IOSurface` 时断言崩溃，尚未修复；可尝试在 `/Library/GPUBundles/xemtl-allow.txt` 中加入 `-Photos` 作为规避（待验证）。
 - **Dock 动态图标偶发纯黄（如日历）**：可尝试在 `/Library/GPUBundles/xemtl-allow.txt` 中加入 `-com.apple.dock.extra` 并清理图标缓存后重启（待验证）。
+- **部分 Qt OpenGL 办公软件渲染兼容问题（WPS Office for Mac）**：WPS 定制的 `QtOpenGLKso` 强依赖非空 Metal 设备且内容区走苹果 OpenGL-over-Metal → `XeMTLDriver` `NVMTLGL` 桥接，当前在卡片阴影蒙版/圆角与部分控件上会出现黑点锯齿或斜切条纹（属于上游 `NVMTLGL` 桥接对 Qt OpenGL 的兼容限制）；日常主力办公建议使用 Microsoft Office for Mac / Pages / LibreOffice。
 - **机身扬声器数量说明**：本机物理上仅配备底部 2 个立体声扬声器（2W×2），键盘面开孔非独立发声单元，属正常硬件设计。
 
 ### 待修复 / 后续计划 (TODO)
