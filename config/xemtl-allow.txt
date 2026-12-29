@@ -1,18 +1,16 @@
 # ArrowWhatever XeMTL allow-list (top-down first-match, supports * wildcards)
-# 1. System icon daemons (prevent solid-yellow icons)
+# WindowServer must stay first and armed-only for the M4a-2 trial.
+!WindowServer
 -iconservicesagent
 -iconservicesd
 -com.apple.dock.extra
-
-# 2. Keep real Chromium browsers hardware-accelerated (allow BEFORE wildcard deny)
+-Spotlight
+-System Settings
 Google Chrome Helper*
 Microsoft Edge Helper*
 Brave Browser Helper*
 Arc Helper*
-
-# 3. Auto-fallback ALL Electron / CEF helpers to flicker-free software compositing
-#    (Main Electron/CEF processes are also auto-detected via Electron/CEF framework check)
 -*Helper*
-
-# 4. Hardware-accelerate everything else (WindowServer, native apps, video players)
+-Antigravity
+-NeteaseMusic
 *
