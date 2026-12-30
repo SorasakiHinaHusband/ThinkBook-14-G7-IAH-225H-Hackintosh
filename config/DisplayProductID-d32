@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>DisplayProductID</key>
+	<integer>3378</integer>
+	<key>DisplayProductName</key>
+	<string>ThinkBook 14 G7+ (BOE0D32 HiDPI)</string>
+	<key>DisplayVendorID</key>
+	<integer>2533</integer>
+	<key>scale-resolutions</key>
+	<array>
+		<data>
+		AAAFAAAAAyAAAAABACAAAA==
+		</data>
+		<data>
+		AAAKAAAABkA=
+		</data>
+		<data>
+		AAAFoAAAA4QAAAABACAAAA==
+		</data>
+		<data>
+		AAALQAAABwg=
+		</data>
+		<data>
+		AAAGAAAAA8AAAAABACAAAA==
+		</data>
+		<data>
+		AAAMAAAAB4A=
+		</data>
+		<data>
+		AAAGkAAABBoAAAABACAAAA==
+		</data>
+		<data>
+		AAANIAAACDQ=
+		</data>
+		<data>
+		AAAGwAAABDgAAAABACAAAA==
+		</data>
+		<data>
+		AAANgAAACHA=
+		</data>
+		<data>
+		AAAHgAAABLAAAAABACAAAA==
+		</data>
+		<data>
+		AAAPAAAACWA=
+		</data>
+		<data>
+		AAAIAAAABQAAAAABACAAAA==
+		</data>
+		<data>
+		AAAQAAAACgA=
+		</data>
+	</array>
+</dict>
+</plist>

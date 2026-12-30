@@ -1,5 +1,35 @@
 # Changelog
 
+## v2026.12.30 (`ThinkBook Monitor v2.0` Control Center UI + Native `BOE0D32` HiDPI Override)
+
+### Added
+- **Redesigned `ThinkBookPerf` → `ThinkBook Monitor v2.0` (`tools/ThinkBookPerf/main.swift`)**:
+  - Rebuilt UI using SwiftUI + AppKit `NSPopover` in macOS Control Center frosted-glass card style (zero third-party dependencies).
+  - 2×2 quick control tiles: passwordless `120 Hz ↔ 60 Hz` toggle, `S0ix` lid-close sleep toggle (`disablesleep 0/1`), `caffeinate` Keep Awake toggle, and LaunchAgent auto-start toggle.
+  - Battery & Power card with live percentage, smoothed wattage badge (`-W` / `+W` / `AC`), health %, cycle count, and gradient progress bar.
+  - Performance & Arc 130T card with live CPU %, GPU clock (`act/min/max MHz`), live flip FPS, `RC6` badge, and live `S0ix` cycle/pm_ok telemetry.
+  - Segmented pill controls for Turbo / Balanced / Eco presets and `debug.xegfx_gt_min` (`800 / 1400 / 2200 MHz`).
+- **Native macOS HiDPI Display Override for `BOE0D32` (`config/DisplayProductID-d32`)**:
+  - Unlocks crisp 16:10 true HiDPI @ 120 Hz modes (`1680×1050`, `1728×1080`, `1920×1200`, `2048×1280`) via native `/Library/Displays/Contents/Resources/Overrides/DisplayVendorID-9e5/DisplayProductID-d32` without needing BetterDisplay Pro.
+
+### Notes
+- **Long overnight S0ix sleep**: Short-to-medium S0ix lid-close sleep works cleanly; after ~10 h overnight sleep, `WindowServer` may occasionally hit `SIGABRT` ~3 s after lid-open wake (pending upstream `XeGfxAccel` 15 s wake-grace latch hardening). Keep `!WindowServer` as the first rule in `/Library/GPUBundles/xemtl-allow.txt`.
+
+## v2026.12.29 (S0ix Lid-Close Sleep Verified + Spotlight/Settings Yellow Icon Fix)
+
+### Added
+- **S0ix Lid-Close Sleep & Wake verified on `225H / R6CN27WW / 26.7.3`**:
+  - Built `XeGfx.kext` (UUID `AEA61EE8`) with upstream `0039` + `0005` + `0008` + `0009` + `0040` (`drm-kmod` `intel_gt_pm.c`) + `0042` + `0030`/`0045` and all 4 firmware blobs including `mtl_dmc.bin`.
+  - Built `XeGfxDisplay.kext` with `0038` + `0002` + `0034` + `0043`.
+  - Verified full `Clamshell Sleep` → `DarkWake` → `Maintenance Sleep` → `ECWK/Lid Open` wake with `mode=3 / cycle=1 / pm_ok=1 / pm_fail=0 / d_susp=3 (D3hot) -> d_res=0 / wedged=0`.
+- **Deployment script (`scripts/deploy-s0ix-gt1.sh`)**: Safe AuxKC deployment with refreshed golden snapshot and 90 s auto-rollback watchdog.
+
+### Fixed
+- **App Launcher Calendar & System Settings Family icons turning yellow**: Added `-Spotlight` and `-System Settings` to `config/xemtl-allow.txt` (keeping `!WindowServer` first so frosted glass remains GPU-accelerated).
+
+### Tested / Known Boundaries
+- **Media GT1 (`0030` + `0045`)**: Re-tested with all 4 blobs (`mtl_guc_70.bin`, `mtl_dmc.bin`, `mtl_huc_gsc.bin`, `mtl_gsc_1.bin`) and stock `intel_gt.c`/`intel_guc_slpc.c` excluded; `xegfx-media-gt=1` still triggers `WindowServer` crashes on `225H / 26.7.3`, confirming the upstream-suspected 225H/26.7.3 cache-flush edge case. Kept GT0-only (`xegfx-media-gt=%02%00%00%00`).
+
 ## v2026.12.17 (Auto Electron/CEF Flicker Immunity + Wildcard Allow-List + `ThinkBookPerf` Menu Bar Tool)
 
 ### Added
